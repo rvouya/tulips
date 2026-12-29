@@ -1,5 +1,5 @@
 'use strict';
-// Thirty-three tulips made of "I love you". The 3D scene is drawn small and never shown:
+// A bunch of tulips made of "I love you". The 3D scene is drawn small and never shown:
 // each letter on screen looks up the scene at its own centre and takes that colour,
 // or stays off. Everything visible is letters.
 
@@ -24,37 +24,49 @@ const sunshine = t => ease((t - SUN) / (NOON - SUN)) * (1 - ease((t - DIM) / (GO
 
 // ---------------------------------------------------------------- the bouquet
 const TIE = [-.35, -1.75, 0], MID = [.42, 1.25], LIME = [.42, .60, .22];
-const AT = [[-.90, 2.30], [-.05, 2.62], [.85, 2.58], [1.70, 2.20], [-1.3, 1.60], [-.38, 1.75], [.58, 1.75],
-  [1.45, 1.50], [2.15, 1.15], [-.88, .85], [.05, .95], [.98, .72], [1.72, .42], [-.32, .12], [.55, -.05],
-  // from here on: the far side
-  [-.62, 2.28], [.38, 2.42], [1.30, 2.22], [-1.12, 1.72], [-.12, 1.72], [.86, 1.70], [1.80, 1.62], [-1.32, 1.02],
-  [-.48, 1.02], [.44, 1.02], [1.34, .98], [2.02, .86], [-.72, .42], [.90, .36],
-  // and the two flanks
-  [-1.62, 1.28], [-1.28, .48], [2.42, 1.45], [2.22, .50]];
-const N = AT.length, FRONT = 15, FLANK = 29;
-const HUES = [[.93, .42, .47], [.95, .73, .20], [.66, .48, .86], [.95, .43, .17], [.95, .88, .68]];
-const KIND = [4, 0, 1, 2, 1, 2, 4, 3, 0, 3, 0, 1, 3, 2, 1, 3, 2, 0, 0, 1, 3, 4, 2, 4, 0, 2, 1, 1, 3, 0, 2, 4, 1];
-const rnd = random(15);
-const ORDER = [...AT.keys()].sort((a, b) => AT[a][0] - AT[b][0]);
-const FOOT = AT.map((_, i) => (ORDER.indexOf(i) - (N - 1) / 2) * .13);
-const TALL = AT.map(() => .45 + .5 * rnd()), WAKE = AT.map(() => .25 + .5 * rnd()), ROLL = AT.map(() => TAU * rnd());
-const HEADS = AT.map(([x, y], i) => {        // a dome: middle ones lean out toward us
-  const dx = (x - MID[0]) / 2.25, dy = (y - MID[1]) / 2.25;
-  const side = i < FRONT ? 1 : i < FLANK ? -1 : 0, z = side * (1.35 * Math.sqrt(max(.04, 1 - dx * dx - dy * dy)) - .22 * dy);
-  const up = unit([dx * .75, .62 + .35 * dy, side * .52]);
-  return { base: [x - up[0] * .5, y - up[1] * .5, z - up[2] * .5], up };
+const HEADS = [[-.90, 2.30], [-.05, 2.62], [.85, 2.58], [1.70, 2.20], [-1.3, 1.60], [-.38, 1.75], [.58, 1.75],
+  [1.45, 1.50], [2.15, 1.15], [-.88, .85], [.05, .95], [.98, .72], [1.72, .42], [-.32, .12], [.55, -.05]].map(([x, y]) => {
+  const dx = (x - MID[0]) / 2.25, dy = (y - MID[1]) / 2.25;   // a dome: middle ones lean out toward us
+  return { at: [x, y, 1.35 * Math.sqrt(max(.04, 1 - dx * dx - dy * dy)) - .22 * dy], up: unit([dx * .75, .62 + .35 * dy, .52]) };
 });
+const FRONT = HEADS.length;
+const apart = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const wrapped = ([x, y, z]) => {          // room for a flower in front of the back of the paper
+  const h = y - TIE[1], r = .16 + 2.32 * (h / 4) ** .92;
+  return z > .3 || (r > .95 && ((x - TIE[0] - .23 * h) / (r - .45)) ** 2 + (min(0, z) / (.7 * r - .60)) ** 2 < 1);
+};
+for (;;) {                                // the rest of the dome: always fill the emptiest spot, until none is left
+  let best = null, gap = .60;
+  for (let i = 0; i < 3000; i++) {
+    const y = 1 - 1.3 * (i + .5) / 3000, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+    const n = [r * cos(a), y, r * sin(a)], at = [.42 + 1.85 * n[0], .98 + 1.55 * n[1], n[2] * (n[2] < 0 ? 1.15 : 1.35)].map((x, k) => mix([.2, .6, 0][k], x, i % 3 ? 1 : .8));
+    if (!wrapped(at)) continue;
+    const d = min(...HEADS.map(h => apart(h.at, at)));
+    if (d > gap) { gap = d; best = { at, up: unit([n[0] * .6, n[1] * .8 + .5, n[2] * (n[2] < 0 ? .15 : .8)]) }; }
+  }
+  if (!best) break;
+  HEADS.push(best);
+}
+for (const h of HEADS) h.base = h.at.map((x, i) => x - h.up[i] * .5);
+const N = HEADS.length;
+const HUES = [[.93, .42, .47], [.95, .73, .20], [.66, .48, .86], [.95, .43, .17], [.95, .88, .68]];
+const KIND = [4, 0, 1, 2, 1, 2, 4, 3, 0, 3, 0, 1, 3, 2, 1];
+for (let i = FRONT; i < N; i++) {         // the colour whose nearest twin is farthest away
+  const room = HUES.map((_, k) => min(...KIND.map((c, j) => c === k ? apart(HEADS[j].at, HEADS[i].at) : 9)));
+  KIND.push(room.indexOf(max(...room)));
+}
+const rnd = random(15);
+const ORDER = [...HEADS.keys()].sort((a, b) => HEADS[a].at[0] - HEADS[b].at[0]);
+const FOOT = HEADS.map((_, i) => (ORDER.indexOf(i) - (N - 1) / 2) * 3.64 / (N - 1));
+const TALL = HEADS.map(() => .45 + .5 * rnd()), WAKE = HEADS.map(() => .25 + .5 * rnd()), ROLL = HEADS.map(() => TAU * rnd());
 const LEAVES = [[-1.5, .1, .5], [-.9, -.35, .9], [.2, -.6, 1.2], [1.2, -.45, 1.1], [2, -.55, .8], [2.4, .4, .3],
-  [-1.75, 1.3, .2], [.9, -.3, 1], [1.9, 0, .9],
-  [-1.3, .1, -.8], [-.5, -.2, -1.3], [.5, -.3, -1.5], [1.4, -.1, -1.2], [2.1, .2, -.7]];
+  [-1.75, 1.3, .2], [.9, -.3, 1], [1.9, 0, .9]];
 const SPRIGS = [[-1.62, 1, .5], [-1.5, .45, .8], [-1, .22, 1], [-.85, -.28, 1.25], [.12, -.38, 1.5], [1.15, .02, 1.45],
-  [1.62, -.32, .8], [2.15, .3, .9], [2.35, .62, .6], [.12, 2.15, .9], [1.1, 2, .9], [-1.45, 2.1, .3], [-.42, .75, .9],
-  [-1.75, .85, -.3], [-1.3, .4, -.9], [-.3, .3, -1.45], [.35, .2, -1.6], [1.5, .3, -1.25], [2.2, .5, -.6], [-.1, 1.35, -1.45], [.9, 1.05, -1.5],
-  [-.95, 1.35, -1.1], [1.65, 1.25, -1.1], [2.35, 1.0, .1], [.0, 2.1, -1.0], [-1.75, 1.5, -.1]]
+  [1.62, -.32, .8], [2.15, .3, .9], [2.35, .62, .6], [.12, 2.15, .9], [1.1, 2, .9], [-1.45, 2.1, .3], [-.42, .75, .9]]
   .flatMap(([x, y, z]) => [[-.13, .06, 0], [.14, .10, .03], [.02, -.13, .06]].map(d => [x + d[0], y + d[1], z + d[2]]));
 
 // Mesh under construction. A vertex is position, normal, colour, inside-darkening.
-const FLOATS = 10, MOST = 120000, verts = new Float32Array(MOST * FLOATS), index = new Uint32Array(MOST * 6);
+const FLOATS = 10, MOST = 150000, verts = new Float32Array(MOST * FLOATS), index = new Uint32Array(MOST * 6);
 let vn = 0, ix = 0;
 const V = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, i: 1 };
 const place = p => { V.x = p[0]; V.y = p[1]; V.z = p[2]; };
@@ -119,7 +131,7 @@ function ball(at, radii, tilt, colour, k) {
 }
 
 // o: 0 a tight bud, .42 in bloom, 1 wide open in the sun
-function tulip(base, up, size, o, hue, ripe, roll) {
+function tulip(base, up, size, o, hue, ripe, roll, rows, across) {
   const X = unit(cross([up[0], up[1], up[2]], [0, 0, 1]).map((x, i) => x + (i ? 0 : 1e-6))), Z = cross(X, up);
   const put = (x, y, z) => {
     V.x = base[0] + size * (x * X[0] + y * up[0] + z * Z[0]);
@@ -128,7 +140,7 @@ function tulip(base, up, size, o, hue, ripe, roll) {
   };
   for (let i = 0; i < 6; i++) {
     const phi = roll + i * TAU / 6, inner = i % 2;
-    sheet(15, 12, (u, v) => {
+    sheet(rows, across, (u, v) => {
       const shut = .40 * sin(PI * (.04 + .86 * u)) ** .7;
       const wide = .43 * sin(PI / 2 * min(1, u * 1.7)) ** .7 + .20 * u ** 2.4;
       const r = mix(shut, wide, o) * (inner ? .88 : 1) * (1 + .07 * v * v) - .025 * Math.exp(-25 * v * v);
@@ -159,7 +171,7 @@ function build(t) {
     tube(26, .062, [.27, .50, .20], path);
     const fat = ease((t - 1.75 - .02 * (i % FRONT)) / .7);
     const o = .42 * ease((t - 2.2 - .03 * (i % FRONT)) / .8) + .58 * sunshine(t - .04 * (i % 5));
-    tulip(path(1), unit(mix3([0, 1, 0], up, pull)), mix(.24, .92, fat) * grow, o, HUES[KIND[i]], fat, ROLL[i]);
+    tulip(path(1), unit(mix3([0, 1, 0], up, pull)), mix(.24, .92, fat) * grow, o, HUES[KIND[i]], fat, ROLL[i], ...(i < FRONT ? [15, 12] : [11, 8]));
   }
 
   let k = ease((t - 1.45) / .55);
@@ -167,11 +179,11 @@ function build(t) {
     const axis = unit([.72, 3.1, 0]);
     sheet(36, 150, (u, v) => {
       const a = v * 2.62 * k;
-      const h = u * (2.45 + .10 * cos(a) + .16 * sin(a * 7)) * (1 - .42 * ease((abs(a) - 1.1) / 1.1));
+      const h = u * (4.15 + .35 * cos(a) + .12 * sin(a * 7)) * (1 - .60 * ease((abs(a) - 1.1) / 1.1));
       const r = (.16 + 2.32 * (h / 4) ** .92) * (1 + .035 * sin(a * 11) * u);
       const s = r * sin(a);
       V.x = TIE[0] + h * axis[0] + s * axis[1]; V.y = TIE[1] + h * axis[1] - s * axis[0];
-      V.z = -r * cos(a) * (cos(a) > 0 ? .95 : 1.25);
+      V.z = -r * cos(a) * (cos(a) > 0 ? .7 : 1.25);
       paint([.42, .41, .39]); V.i = .95;   // the inside is the bright side
     });
   }
