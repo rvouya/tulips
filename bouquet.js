@@ -1,5 +1,5 @@
 'use strict';
-// Fifteen tulips made of "I love you". The 3D scene is drawn small and never shown:
+// Thirty-three tulips made of "I love you". The 3D scene is drawn small and never shown:
 // each letter on screen looks up the scene at its own centre and takes that colour,
 // or stays off. Everything visible is letters.
 
@@ -25,28 +25,36 @@ const sunshine = t => ease((t - SUN) / (NOON - SUN)) * (1 - ease((t - DIM) / (GO
 // ---------------------------------------------------------------- the bouquet
 const TIE = [-.35, -1.75, 0], MID = [.42, 1.25], LIME = [.42, .60, .22];
 const AT = [[-.90, 2.30], [-.05, 2.62], [.85, 2.58], [1.70, 2.20], [-1.3, 1.60], [-.38, 1.75], [.58, 1.75],
-  [1.45, 1.50], [2.15, 1.15], [-.88, .85], [.05, .95], [.98, .72], [1.72, .42], [-.32, .12], [.55, -.05]];
-const N = AT.length;
+  [1.45, 1.50], [2.15, 1.15], [-.88, .85], [.05, .95], [.98, .72], [1.72, .42], [-.32, .12], [.55, -.05],
+  // from here on: the far side
+  [-.62, 2.28], [.38, 2.42], [1.30, 2.22], [-1.12, 1.72], [-.12, 1.72], [.86, 1.70], [1.80, 1.62], [-1.32, 1.02],
+  [-.48, 1.02], [.44, 1.02], [1.34, .98], [2.02, .86], [-.72, .42], [.90, .36],
+  // and the two flanks
+  [-1.62, 1.28], [-1.28, .48], [2.42, 1.45], [2.22, .50]];
+const N = AT.length, FRONT = 15, FLANK = 29;
 const HUES = [[.93, .42, .47], [.95, .73, .20], [.66, .48, .86], [.95, .43, .17], [.95, .88, .68]];
-const KIND = [4, 0, 1, 2, 1, 2, 4, 3, 0, 3, 0, 1, 3, 2, 1];
+const KIND = [4, 0, 1, 2, 1, 2, 4, 3, 0, 3, 0, 1, 3, 2, 1, 3, 2, 0, 0, 1, 3, 4, 2, 4, 0, 2, 1, 1, 3, 0, 2, 4, 1];
 const rnd = random(15);
 const ORDER = [...AT.keys()].sort((a, b) => AT[a][0] - AT[b][0]);
-const FOOT = AT.map((_, i) => (ORDER.indexOf(i) - (N - 1) / 2) * .26);
+const FOOT = AT.map((_, i) => (ORDER.indexOf(i) - (N - 1) / 2) * .13);
 const TALL = AT.map(() => .45 + .5 * rnd()), WAKE = AT.map(() => .25 + .5 * rnd()), ROLL = AT.map(() => TAU * rnd());
-const HEADS = AT.map(([x, y]) => {        // a dome: middle ones lean out toward us
+const HEADS = AT.map(([x, y], i) => {        // a dome: middle ones lean out toward us
   const dx = (x - MID[0]) / 2.25, dy = (y - MID[1]) / 2.25;
-  const z = 1.35 * Math.sqrt(max(.04, 1 - dx * dx - dy * dy)) - .22 * dy;
-  const up = unit([dx * .75, .62 + .35 * dy, .52]);
+  const side = i < FRONT ? 1 : i < FLANK ? -1 : 0, z = side * (1.35 * Math.sqrt(max(.04, 1 - dx * dx - dy * dy)) - .22 * dy);
+  const up = unit([dx * .75, .62 + .35 * dy, side * .52]);
   return { base: [x - up[0] * .5, y - up[1] * .5, z - up[2] * .5], up };
 });
 const LEAVES = [[-1.5, .1, .5], [-.9, -.35, .9], [.2, -.6, 1.2], [1.2, -.45, 1.1], [2, -.55, .8], [2.4, .4, .3],
-  [-1.75, 1.3, .2], [.9, -.3, 1], [1.9, 0, .9]];
+  [-1.75, 1.3, .2], [.9, -.3, 1], [1.9, 0, .9],
+  [-1.3, .1, -.8], [-.5, -.2, -1.3], [.5, -.3, -1.5], [1.4, -.1, -1.2], [2.1, .2, -.7]];
 const SPRIGS = [[-1.62, 1, .5], [-1.5, .45, .8], [-1, .22, 1], [-.85, -.28, 1.25], [.12, -.38, 1.5], [1.15, .02, 1.45],
-  [1.62, -.32, .8], [2.15, .3, .9], [2.35, .62, .6], [.12, 2.15, .9], [1.1, 2, .9], [-1.45, 2.1, .3], [-.42, .75, .9]]
+  [1.62, -.32, .8], [2.15, .3, .9], [2.35, .62, .6], [.12, 2.15, .9], [1.1, 2, .9], [-1.45, 2.1, .3], [-.42, .75, .9],
+  [-1.75, .85, -.3], [-1.3, .4, -.9], [-.3, .3, -1.45], [.35, .2, -1.6], [1.5, .3, -1.25], [2.2, .5, -.6], [-.1, 1.35, -1.45], [.9, 1.05, -1.5],
+  [-.95, 1.35, -1.1], [1.65, 1.25, -1.1], [2.35, 1.0, .1], [.0, 2.1, -1.0], [-1.75, 1.5, -.1]]
   .flatMap(([x, y, z]) => [[-.13, .06, 0], [.14, .10, .03], [.02, -.13, .06]].map(d => [x + d[0], y + d[1], z + d[2]]));
 
 // Mesh under construction. A vertex is position, normal, colour, inside-darkening.
-const FLOATS = 10, verts = new Float32Array(90000 * FLOATS), index = new Uint32Array(540000);
+const FLOATS = 10, MOST = 120000, verts = new Float32Array(MOST * FLOATS), index = new Uint32Array(MOST * 6);
 let vn = 0, ix = 0;
 const V = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, i: 1 };
 const place = p => { V.x = p[0]; V.y = p[1]; V.z = p[2]; };
@@ -120,7 +128,7 @@ function tulip(base, up, size, o, hue, ripe, roll) {
   };
   for (let i = 0; i < 6; i++) {
     const phi = roll + i * TAU / 6, inner = i % 2;
-    sheet(18, 15, (u, v) => {
+    sheet(15, 12, (u, v) => {
       const shut = .40 * sin(PI * (.04 + .86 * u)) ** .7;
       const wide = .43 * sin(PI / 2 * min(1, u * 1.7)) ** .7 + .20 * u ** 2.4;
       const r = mix(shut, wide, o) * (inner ? .88 : 1) * (1 + .07 * v * v) - .025 * Math.exp(-25 * v * v);
@@ -149,8 +157,8 @@ function build(t) {
     const low = [TIE[0] - .28 - .10 * FOOT[i], TIE[1] - 1.05, .1], knee = [TIE[0] + .05 * FOOT[i], TIE[1], .1 + .05 * (i % 3)];
     const path = s => mix3(mix3(foot, top, s), bend(low, knee, base, s), pull);
     tube(26, .062, [.27, .50, .20], path);
-    const fat = ease((t - 1.75 - .02 * i) / .7);
-    const o = .42 * ease((t - 2.2 - .03 * i) / .8) + .58 * sunshine(t - .04 * (i % 5));
+    const fat = ease((t - 1.75 - .02 * (i % FRONT)) / .7);
+    const o = .42 * ease((t - 2.2 - .03 * (i % FRONT)) / .8) + .58 * sunshine(t - .04 * (i % 5));
     tulip(path(1), unit(mix3([0, 1, 0], up, pull)), mix(.24, .92, fat) * grow, o, HUES[KIND[i]], fat, ROLL[i]);
   }
 
@@ -159,11 +167,11 @@ function build(t) {
     const axis = unit([.72, 3.1, 0]);
     sheet(36, 150, (u, v) => {
       const a = v * 2.62 * k;
-      const h = u * (4.15 + .35 * cos(a) + .12 * sin(a * 7)) * (1 - .60 * ease((abs(a) - 1.1) / 1.1));
+      const h = u * (2.45 + .10 * cos(a) + .16 * sin(a * 7)) * (1 - .42 * ease((abs(a) - 1.1) / 1.1));
       const r = (.16 + 2.32 * (h / 4) ** .92) * (1 + .035 * sin(a * 11) * u);
       const s = r * sin(a);
       V.x = TIE[0] + h * axis[0] + s * axis[1]; V.y = TIE[1] + h * axis[1] - s * axis[0];
-      V.z = -r * cos(a) * (cos(a) > 0 ? .55 : 1.25);
+      V.z = -r * cos(a) * (cos(a) > 0 ? .95 : 1.25);
       paint([.42, .41, .39]); V.i = .95;   // the inside is the bright side
     });
   }
@@ -181,7 +189,7 @@ function build(t) {
   }
 
   SPRIGS.forEach(([x, y, z], j) => {      // little white flowers
-    const k = ease((t - 2 - .01 * j) / .5);
+    const k = ease((t - 2 - .01 * (j % 39)) / .5);
     if (k) sheet(5, 31, (u, v) => {
       const a = v * PI, r = u * .135 * (.62 + .38 * abs(cos(a * 2.5))) * k;
       V.x = x + r * cos(a); V.y = y + r * sin(a); V.z = z + .05 * u * k;
@@ -278,36 +286,74 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ?t=16 starts part way through
 const query = new URLSearchParams(location.search);
 let clock = +query.get('t') || 0;
-let yaw = 0, pitch = 0, spin = 0, held = null, touched = false;
+let yaw = 0, pitch = 0, spin = 0, held = false, touched = false;
 const isFree = () => clock > BACK;
 const grab = () => { touched = true; hint.className = ''; };
 
+// Zoom so that the point of the bouquet under `from` (px from the screen centre) ends up under `to`.
+let zoom = 1;
+const pan = [0, 0], clampPitch = p => min(1.1, max(-1.1, p));
+function zoomBy(f, from, to = from) {
+  const ratio = canvas.height / canvas.clientHeight, before = S.scale * zoom;
+  zoom = min(6, max(1, zoom * f));
+  const after = S.scale * zoom, reach = 2.6 * (1 - 1 / zoom);
+  pan[0] += (from[0] / before - to[0] / after) * ratio;
+  pan[1] -= (from[1] / before - to[1] / after) * ratio;
+  for (const i of [0, 1]) pan[i] = min(reach, max(-reach, pan[i]));
+}
+const fromCentre = (x, y) => [x - innerWidth / 2, y - innerHeight / 2];
+
+const fingers = new Map();                // pointers on the screen: one turns, two zoom
 canvas.addEventListener('pointerdown', e => {
-  if (!isFree() || held) return;
-  held = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }; spin = 0; grab();
+  if (!isFree() || fingers.size > 1) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp }); held = true; spin = 0; grab();
   canvas.setPointerCapture(e.pointerId); canvas.classList.add('held');
 });
 canvas.addEventListener('pointermove', e => {
-  if (!held || e.pointerId !== held.id) return;
-  const k = 4 / min(innerWidth, innerHeight), dx = (e.clientX - held.x) * k, dt = max(1, e.timeStamp - held.at) / 1000;
-  yaw += dx; pitch = min(1.1, max(-1.1, pitch + (e.clientY - held.y) * k * .7));
-  spin = mix(spin, min(8, max(-8, dx / dt)), .5);
-  held.x = e.clientX; held.y = e.clientY; held.at = e.timeStamp;
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  if (fingers.size === 1) {
+    const k = 4 / min(innerWidth, innerHeight) / zoom ** .7, dx = (e.clientX - f.x) * k, dt = max(1, e.timeStamp - f.at) / 1000;
+    yaw += dx; pitch = clampPitch(pitch + (e.clientY - f.y) * k * .7);
+    spin = mix(spin, min(8, max(-8, dx / dt)), .5);
+  } else {
+    const other = [...fingers].find(([id]) => id !== e.pointerId)[1];
+    const was = hypot(f.x - other.x, f.y - other.y), now = hypot(e.clientX - other.x, e.clientY - other.y);
+    if (was > 10 && now > 10) zoomBy(now / was, fromCentre((f.x + other.x) / 2, (f.y + other.y) / 2),
+      fromCentre((e.clientX + other.x) / 2, (e.clientY + other.y) / 2));
+    spin = 0;
+  }
+  f.x = e.clientX; f.y = e.clientY; f.at = e.timeStamp;
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
-  if (!held || e.pointerId !== held.id) return;
-  if (e.timeStamp - held.at > 80) spin = 0;   // held still before letting go
-  held = null; canvas.classList.remove('held');
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  if (e.timeStamp - f.at > 80) spin = 0;   // held still before letting go
+  fingers.delete(e.pointerId); held = fingers.size > 0;
+  if (!held) canvas.classList.remove('held');
 });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (!isFree()) return;
+  const lines = e.deltaMode ? 30 : 1;      // Firefox counts lines; a trackpad pinch arrives as small ctrl+wheel steps
+  grab(); zoomBy(Math.exp(-max(-240, min(240, e.deltaY * lines)) * (e.ctrlKey ? .01 : .0015)), fromCentre(e.clientX, e.clientY));
+}, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());   // Safari would zoom the page
 addEventListener('keydown', e => {
+  if (!isFree() || e.ctrlKey || e.metaKey) return;
   const step = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key];
-  if (!step || !isFree()) return;
+  const near = { '+': 1.25, '=': 1.25, '-': .8 }[e.key];
+  if (!step && !near) return;
   e.preventDefault(); grab(); spin = 0;
-  yaw += step[0]; pitch = min(1.1, max(-1.1, pitch + step[1]));
+  if (step) { yaw += step[0]; pitch = clampPitch(pitch + step[1]); }
+  else {                                  // keys zoom in on the flowers
+    const k = S.scale * zoom / (canvas.height / canvas.clientHeight);
+    zoomBy(near, [(FACE[0] - REST[0] - pan[0]) * k, -(FACE[1] - REST[1] - pan[1]) * k]);
+  }
 });
 
 // ---------------------------------------------------------------- one frame
-const PIVOT = [.2, .1, .35], REST = [.065, .148], FACE = [.36, 1.22];
+const PIVOT = [.30, .1, .05], REST = [.065, .148], FACE = [.36, 1.22];
 let built = -1, before = 0;
 
 function frame(now) {
@@ -342,8 +388,8 @@ function frame(now) {
 
   // camera: straight line from the whole bouquet to the flowers and back
   const k = ease((t - CLOSER) / (CLOSE - CLOSER)) - ease((t - BACK) / (FREE - BACK));
-  const zoom = S.close / S.scale, z = zoom ** k, scale = S.scale * z, f = (1 / z - 1 / zoom) / (1 - 1 / zoom);
-  const eye = [mix(FACE[0], REST[0], f), mix(FACE[1], REST[1], f)];
+  const most = S.close / S.scale, z = most ** k, scale = S.scale * z * zoom, f = (1 / z - 1 / most) / (1 - 1 / most);
+  const eye = [mix(FACE[0], REST[0], f) + pan[0], mix(FACE[1], REST[1], f) + pan[1]];
   const sun = sunshine(t), L = unit(mix3([-.42, .60, .85], [.25, .72, .85], sun));
   extras(t, eye, scale);
 
@@ -567,7 +613,7 @@ function plainRenderer(letters, centres) {
     c.width = w; c.height = h; paintIt(d); return d.getImageData(0, 0, w, h).data;
   };
   const hops = pixels(centres, TW, TH, d => d.drawImage(centres, 0, 0));
-  const seen = new Float32Array(90000 * 7);          // per vertex on screen: x, y, depth, r, g, b
+  const seen = new Float32Array(MOST * 7);          // per vertex on screen: x, y, depth, r, g, b
   const shade = new Float32Array(D * D);             // nearest-to-light depth
   const tone = new Uint8ClampedArray(2048);          // brightness 0..4 to a byte, soft at the top
   for (let i = 0; i < 2048; i++) { const v = i / 512; tone[i] = 255 * (v < .7 ? v : .7 + .3 * Math.tanh((v - .7) / .3)); }
@@ -622,7 +668,7 @@ function plainRenderer(letters, centres) {
     }
   }
 
-  const flat = new Float32Array(90000 * 3);          // the same vertices seen from the light
+  const flat = new Float32Array(MOST * 3);          // the same vertices seen from the light
   function draw({ turn, L, eye, scale, sun, say, stars }) {
     const { W, H, GW, GH, cols, rows, cw, ch, ink, title } = S, { depth, col, on, out, weight, list, start, at } = P;
     const X = unit(cross(L, [0, 1, 0])), Y = cross(X, L), half = unit([L[0], L[1], L[2] + 1]);
@@ -715,6 +761,7 @@ function plainRenderer(letters, centres) {
 }
 
 // ---------------------------------------------------------------- start
+if (matchMedia('(pointer: fine)').matches) hint.textContent = 'geser untuk memutar, scroll untuk zoom';
 const goPlain = () => {                   // the graphics chip gave up: carry on without it from the same moment
   query.set('plain', 1); query.set('t', clock.toFixed(1));
   location.replace('?' + query);
