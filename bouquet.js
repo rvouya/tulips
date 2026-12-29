@@ -1,6 +1,7 @@
 'use strict';
-// Fifteen tulips written in "I love you". The scene is drawn small, one pixel
-// quartet per letter cell, then blown up into cells with the text laid on top.
+// Fifteen tulips made of "I love you". The 3D scene is drawn small and never shown:
+// each letter on screen looks up the scene at its own centre and takes that colour,
+// or stays off. Everything visible is letters.
 
 const TAU = Math.PI * 2, { sin, cos, abs, min, max, hypot, floor, ceil, round, PI } = Math;
 const ease = x => (x = min(1, max(0, x)), x * x * (3 - 2 * x));
@@ -129,7 +130,7 @@ function tulip(base, up, size, o, hue, ripe, roll) {
       V.r = mix(LIME[0] * .8, mix(hue[0] * k, LIME[0], g), ripe);
       V.g = mix(LIME[1] * .8, mix(hue[1] * k, LIME[1], g), ripe);
       V.b = mix(LIME[2] * .8, mix(hue[2] * k, LIME[2], g), ripe);
-      V.i = .30 + .45 * u;
+      V.i = .42 + .40 * u;
     });
   }
   for (let i = 0; i < 6; i++) {           // stamens, seen when open
@@ -163,7 +164,7 @@ function build(t) {
       const s = r * sin(a);
       V.x = TIE[0] + h * axis[0] + s * axis[1]; V.y = TIE[1] + h * axis[1] - s * axis[0];
       V.z = -r * cos(a) * (cos(a) > 0 ? .55 : 1.25);
-      paint([.56, .55, .52]); V.i = 1.3;   // the inside is the bright side
+      paint([.42, .41, .39]); V.i = .95;   // the inside is the bright side
     });
   }
 
@@ -184,7 +185,7 @@ function build(t) {
     if (k) sheet(5, 31, (u, v) => {
       const a = v * PI, r = u * .135 * (.62 + .38 * abs(cos(a * 2.5))) * k;
       V.x = x + r * cos(a); V.y = y + r * sin(a); V.z = z + .05 * u * k;
-      paint(u < .3 ? [.85, .32, .38] : [.80, .76, .70]); V.i = .8;
+      paint(u < .3 ? [.85, .32, .38] : [.64, .60, .55]); V.i = .8;
     });
   });
 
@@ -247,15 +248,15 @@ const cellPass = program(QUAD, HEAD + `uniform sampler2D scene,extra,title; unif
 void main(){
   ivec2 at=ivec2(gl_FragCoord.xy); vec3 col=vec3(0); float hits=0.;
   for(int k=0;k<4;k++){vec4 s=texelFetch(scene,at*2+ivec2(k&1,k>>1),0);col+=dec(s.rgb)*s.a;hits+=s.a;}
-  float on=step(1.5,hits); col*=on/max(hits,1.);
+  bool big=false; float on=step(1.5,hits); col*=on/max(hits,1.);
   vec4 e=texelFetch(extra,at,0);
   if(e.a>.9||(e.a>.1&&on<.5)){col=e.rgb;on=1.;}
   if(say>0.){
     vec4 t=texelFetch(title,at,0); float k=smoothstep(0.,1.,(say-t.b)/.12);
-    col*=1.-.34*smoothstep(0.,1.,say*1.5); col*=1.-.75*k*t.g;
-    if(t.r>.5&&k>.3){col=vec3(1.,.93,.82)*k;on=1.;}
+    col*=1.-.45*smoothstep(0.,1.,say*1.5); col*=1.-.95*k*t.g;
+    if(t.r>.5&&k>.3){col=vec3(1.,.93,.82)*k;on=1.;big=true;}
   }
-  o=vec4(enc(col),on);
+  o=vec4(enc(col),on*(big?1.:.8));                                    // full alpha marks the title
 }`);
 const blurPass = program(QUAD, HEAD + `uniform sampler2D src; uniform vec2 size,dir; uniform float sigma; out vec4 o;
 void main(){
@@ -263,22 +264,28 @@ void main(){
   for(int k=-r;k<=r;k++){float g=exp(-.5*float(k*k)/(sigma*sigma));c+=g*dec(texture(src,(gl_FragCoord.xy+dir*float(k))/size).rgb);w+=g;}
   o=vec4(enc(c/w),1);
 }`);
-const finalPass = program(QUAD, HEAD + `uniform sampler2D cells,text,near,far; uniform vec2 offset,cell,grid,eye,screen;
+const finalPass = program(QUAD, HEAD + `uniform sampler2D cells,text,map,near,far; uniform vec2 offset,cell,grid,eye,screen;
 uniform float scale,unit,sun; uniform vec3 stars[5]; out vec4 o;
 void main(){
-  vec2 g=gl_FragCoord.xy+offset; ivec2 at=ivec2(g/cell); vec4 s=texelFetch(cells,at,0); vec3 col=dec(s.rgb);
-  float ink=texture(text,vec2(g.x,grid.y-g.y)*18./cell.y/vec2(2048,1152)).r;
-  vec3 art=col*(.74+.66*ink)+ink*.09*s.a;
-  vec2 mid=((vec2(at)+.5)*cell-grid*.5)/scale+eye;                    // rainbow
+  vec2 g=gl_FragCoord.xy+offset; float k18=18./cell.y;
+  vec2 uv0=vec2(g.x,grid.y-g.y)*k18/vec2(2048,1152);
+  float ink=smoothstep(.12,.75,texture(text,uv0,-.7).r);
+  vec2 hop=(floor(texture(map,uv0).rg*255.+.5)-128.)/k18, c=g+vec2(hop.x,-hop.y);   // centre of this letter
+  vec4 s=texture(cells,c/grid); float on=step(.36,s.a);
+  vec3 body=dec(s.rgb/clamp(s.a/.8,.4,1.))*on;
+  vec3 art=body*(.16+1.55*ink);
+  vec4 own=texelFetch(cells,ivec2(g/cell),0);
+  if(own.a>.9) art=dec(own.rgb)*(.62+.5*ink);
+  vec2 mid=(c-grid*.5)/scale+eye;                    // rainbow
   float h=(distance(mid,vec2(.1,.27))-2.935)/.374;
   vec3 d=(h-vec3(.74,.5,.26))/.27;
-  art+=exp(-d*d)*smoothstep(-.265,1.93,mid.y)*.15*sun*mix(1.,.12,s.a);
+  art+=exp(-d*d)*smoothstep(-.265,1.93,mid.y)*.9*sun*ink*(1.-on);
   for(int k=0;k<5;k++){
     vec2 v=abs(g-stars[k].xy)/unit; vec2 f=pow(max(1.-v/26.,0.),vec2(2))*step(v.yx,vec2(1.5));
     art+=stars[k].z*max(f.x,f.y);
   }
-  vec2 uv=g/grid; art+=.2*dec(texture(near,uv).rgb)+.22*dec(texture(far,uv).rgb);
-  vec2 w=(g-grid*.5)/scale+eye-vec2(.374,.458); art+=exp(-dot(w,w)/5.8)*.1*sun*vec3(1,.55,.15);
+  vec2 uv=g/grid; art+=.05*dec(texture(near,uv).rgb)+.10*dec(texture(far,uv).rgb);
+  vec2 w=(g-grid*.5)/scale+eye-vec2(.374,.458); art+=exp(-dot(w,w)/5.8)*.05*sun*vec3(1,.55,.15);
   o=vec4(mix(art,.7+.3*tanh((art-.7)/.3),step(.7,art)),1);
 }`);
 
@@ -341,8 +348,8 @@ function layout() {
     gl.deleteTexture(S.extra); gl.deleteTexture(S.title);
   }
   canvas.width = W; canvas.height = H;
-  const scale = min(W / 7, H / 7.4);      // px per world unit with the whole bouquet in view
-  const ch = max(4, round(min(16, max(9, scale / dpr * .117)) * dpr / 2)), cw = max(2, round(ch * 5 / 9));
+  const scale = min(W / 6, H / 7.4);      // px per world unit with the whole bouquet in view
+  const ch = max(4, round(min(11, max(dpr > 1.5 ? 5.6 : 7.5, scale / dpr * .075)) * dpr / 2)), cw = max(2, round(ch * 5 / 9));
   const cols = ceil(W / cw), rows = ceil(H / ch), gw = 135, gh = round(gw * rows * ch / (cols * cw));
   const scene = target(cols * 2, rows * 2, { depth: true }), cells = target(cols, rows, { filter: gl.LINEAR });
   const glow = [0, 1, 2].map(() => target(gw, gh, { filter: gl.LINEAR }));
@@ -386,10 +393,11 @@ function extras(t, eye, scale) {
   };
   if (t < 2.8) for (const d of DROPS) {
     const end = (GH / 2 + (eye[1] - d.y) * scale) / ch, speed = FALL * scale / ch, r = (t - d.t) * speed, col = d.x * cols;
-    for (let k = floor(max(0, r - 12)); k < min(r, end); k++) put(k, col, [.27, .41, .64], max(0, (k - r + 13) / 13), 128);
+    for (let k = floor(max(0, r - 12)); k < min(r, end); k++)
+      for (const side of [0, 1]) put(k, col + side, [.36, .55, .88], max(0, (k - r + 13) / 13), 128);
     const a = (r - end) / speed / .28;
     if (a > 0 && a < 1) for (const x of [-1, -.5, .5, 1])
-      put(end - (4 + 8 * (1 - abs(x))) * a * (1 - a), col + x * 7 * a, [.27, .41, .64], 1 - a, 128);
+      put(end - (4 + 8 * (1 - abs(x))) * a * (1 - a), col + x * 7 * a, [.36, .55, .88], 1 - a, 128);
   }
   for (let j = 0; j < 16; j++) {          // each petal drifts down, then starts again at the top
     let a = t - 3.2 - j * .7;
@@ -406,9 +414,9 @@ function extras(t, eye, scale) {
 
 // ---------------------------------------------------------------- turning it by hand
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// ?t=16 starts part way through; reduced motion starts at the words
-let clock = +new URLSearchParams(location.search).get('t') || (calm ? 14.8 : 0);
-let yaw = 0, pitch = 0, spin = 0, held = null, touched = calm;
+// ?t=16 starts part way through
+let clock = +new URLSearchParams(location.search).get('t') || 0;
+let yaw = 0, pitch = 0, spin = 0, held = null, touched = false;
 const isFree = () => clock > BACK;
 const grab = () => { touched = true; hint.className = ''; };
 
@@ -474,7 +482,7 @@ function frame(now) {
   }
 
   if (!held) {
-    if (!touched) spin = .45 * ease((t - FREE) / 1.5);   // turns by itself until someone takes over
+    if (!touched) spin = calm ? 0 : .45 * ease((t - FREE) / 1.5);   // turns by itself until someone takes over
     else spin *= Math.exp(-dt * 2.2);
     yaw += spin * dt;
   }
@@ -521,21 +529,25 @@ function frame(now) {
       sin(PI * (s % 1)) ** 2 * (.6 + .7 * r())], j * 3);
   }
   into(null, S.W, S.H);
-  use(finalPass, { cells: S.cells.tex, text, near: near.tex, far: far.tex, offset: [(S.GW - S.W) / 2, (S.GH - S.H) / 2],
+  use(finalPass, { cells: S.cells.tex, text, map, near: near.tex, far: far.tex, offset: [(S.GW - S.W) / 2, (S.GH - S.H) / 2],
     cell: [S.cw, S.ch], grid: [S.GW, S.GH], screen: [S.W, S.H], eye, scale, unit: max(1, S.scale / 155), sun, stars });
   draw();
 }
 
-const text = texture(1, 1);
-const sheetImage = new Image();
-sheetImage.onload = () => {
+const text = texture(1, 1), map = texture(1, 1);
+const load = src => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+Promise.all([load('text.png?v=2'), load('map.png?v=2')]).then(([letters, centres]) => {
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.bindTexture(gl.TEXTURE_2D, map);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, centres);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
   gl.bindTexture(gl.TEXTURE_2D, text);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, sheetImage);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, letters);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
   requestAnimationFrame(frame);
-};
-sheetImage.src = 'text.png';
+});
